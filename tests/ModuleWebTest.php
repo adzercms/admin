@@ -371,6 +371,7 @@ final class ModuleWebTest extends SchemaTestCase
     /** @param list<string> $committed */
     #[Group('ACMS-CORE-0145')]
     #[Group('ACMS-CORE-0991')]
+    #[Group('ACMS-CORE-1258')]
     #[Group('ACMS-US-0004')]
     #[DataProvider('commits')]
     public function testOperationOnSiteUnderGitCommitsItsPathsAfterRefresh(ModuleAction $action, string $package, ?string $site, array $committed): void
@@ -392,7 +393,12 @@ final class ModuleWebTest extends SchemaTestCase
         self::assertSame(OperationState::Done, $operation->getState(), (string) $operation->getOutput());
         self::assertSame([\sprintf('%s module %s', ucfirst($action->value), $package), ...$committed], array_values(array_filter(explode("\n", $git('show', '--name-only', '--format=%s', 'HEAD')))));
         self::assertSame('', $git('status', '--porcelain'), 'the commit takes every change of the operation');
-        self::assertContains('ADZERCMS_REFRESHED='.realpath($tree), file($tree.'/committed.env', \FILE_IGNORE_NEW_LINES) ?: []);
+        $hook = file($tree.'/committed.env', \FILE_IGNORE_NEW_LINES) ?: [];
+        self::assertContains('ADZERCMS_REFRESHED='.realpath($tree), $hook);
+        self::assertSame([], array_values(array_intersect(
+            ['SYMFONY_DOTENV_VARS', ...explode(',', (string) $_SERVER['SYMFONY_DOTENV_VARS'])],
+            array_map(static fn (string $line): string => explode('=', $line)[0], $hook),
+        )), 'the hook of the commit takes nothing of the environment files of the site');
         self::assertSame(0, (new Process([\dirname(__DIR__, 2).'/core/bin/adzercms-refresh'], $tree, ['ADZERCMS_REFRESHED' => realpath($tree)]))->run(), 'the refresh of the commit hook leaves the site refreshed by the operation');
     }
 
@@ -705,6 +711,27 @@ final class ModuleWebTest extends SchemaTestCase
     {
         yield 'enabled' => [null, OperationState::Done, ['acme/shop', 'adzercms/sms-pilot', 'adzercms/theme'], 'MODULES=Shop'];
         yield 'selection refused' => ['module "Shop" requires module "Till" selected in MODULES', OperationState::Failed, ['adzercms/sms-pilot', 'adzercms/theme'], null];
+    }
+
+    #[Group('ACMS-CORE-1268')]
+    #[Group('ACMS-US-0004')]
+    public function testUpdateSelectsModulesItsVersionsRequire(): void
+    {
+        $tree = $this->tree(__DIR__.'/Fixture/site');
+        file_put_contents($tree.'/selection-required', "MODULES=Till\n");
+        $this->answerCatalog();
+        $this->listed(['adzercms/sms-pilot']);
+        $this->branch('adzercms/sms-pilot', '1.0.x-dev');
+        self::command('adzercms:modules')->execute([]);
+
+        $this->post('/admin/modules/operation/update?package=adzercms/sms-pilot');
+        self::command('adzercms:modules')->execute([]);
+        $this->em->clear();
+        $operation = self::service(ModuleOperationRepository::class)->findOneBy(['package' => 'adzercms/sms-pilot']) ?? self::fail('the operation is not filed');
+
+        self::assertSame(OperationState::Done, $operation->getState(), (string) $operation->getOutput());
+        self::assertContains('MODULES=Till', file($tree.'/var/refreshed.env', \FILE_IGNORE_NEW_LINES) ?: [], 'the refresh builds the completed selection');
+        self::assertSame("MODULES=Till\n", file_get_contents($tree.'/.env.local'));
     }
 
     /** @param list<string> $locked */
