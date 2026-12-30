@@ -90,6 +90,26 @@ final class AdminWebTest extends SchemaTestCase
         self::assertStringNotContainsString('bottom-nav-shown', (string) $page->filter('html')->attr('class'));
     }
 
+    #[Group('ACMS-CORE-1382')]
+    #[Group('ACMS-CORE-1383')]
+    #[Group('ACMS-US-0004')]
+    public function testSearchOfSettingsLeadsToTheFieldOnThePageOfItsBlock(): void
+    {
+        $this->client->loginUser($this->admin);
+        $found = fn (string $term): array => $this->client->request('GET', self::SETTINGS.'search?q='.urlencode($term))->filter('a')->extract(['href']);
+        $server = self::SETTINGS.Page::Mail->value.'/server';
+
+        self::assertSame([$server.'#setting-'.MailChannel::HOST], $found(mb_strtoupper(self::phrase('core.setting.mail_host'))));
+        self::assertContains($server.'#setting-'.MailChannel::ACCOUNT, $found(self::phrase('core.setting.mail_password')), 'a credential is opened by the row of its dialog');
+        self::assertContains($server, $found(self::phrase('core.setting.section.mail')), 'a block is found by its name');
+        self::assertSame([], $found('  '));
+
+        $page = $this->client->request('GET', $server);
+        self::assertCount(1, $page->filter(\sprintf('form [name="value[%s]"]', MailChannel::HOST)));
+        self::assertCount(0, $page->filter(\sprintf('form [name="value[%s]"], form [name="value[%s]"]', MailChannel::BOUNCE_HOST, QuietHours::FROM)), 'a block has its own fields only');
+        self::assertSame([$server], $page->filter('.subnav-layout .subnav-item.active')->extract(['href']));
+    }
+
     #[Group('ACMS-UI-0186')]
     public function testLogoLeadsToStartOfAreaOfPage(): void
     {
@@ -647,9 +667,8 @@ final class AdminWebTest extends SchemaTestCase
                 self::assertSame($sorted, $labels, 'the kinds and the module pages go by their title');
             }
         }
-        $top = $general->filter('form .section')->first();
-        self::assertCount(0, $top->filter('.section-head'), 'the fields without a section go first without a heading');
-        self::assertCount(1, $top->filter(\sprintf('select[name="value[%s]"]', Language::NAME)));
+        self::assertCount(0, $general->filter('.subnav-page .section-head'), 'the page has the fields of one block');
+        self::assertCount(1, $general->filter(\sprintf('.subnav-page select[name="value[%s]"]', Language::NAME)));
         self::assertSame(Toggle::Off->value, $general->filter(\sprintf('select[name="value[%s]"] option[selected]', Indexing::NAME))->attr('value'),
             'an unset switch shows its off state');
 
@@ -716,7 +735,7 @@ final class AdminWebTest extends SchemaTestCase
         $login = \sprintf('value[%s]', MailChannel::LOGIN);
         $password = \sprintf('value[%s]', MailChannel::PASSWORD);
 
-        $page = $this->client->request('GET', self::SETTINGS.Page::Mail->value);
+        $page = $this->client->request('GET', self::SETTINGS.Page::Mail->value.'/server');
         $names = $page->filter('form [name]')->each(static fn (Crawler $node): string => (string) $node->attr('name'));
         self::assertContains(\sprintf('value[%s]', MailChannel::HOST), $names);
         self::assertNotContains($login, $names, 'the access data is not in the form of the page');
