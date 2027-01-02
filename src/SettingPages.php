@@ -23,7 +23,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 use function Symfony\Component\Translation\t;
 
 /**
- * @phpstan-type Block array{key: string, label: TranslatableInterface, params: array<string, string>, href: string, fields: list<Field>}
+ * @phpstan-type Block array{key: string, label: TranslatableInterface, params: array<string, string>, href: string, fields: list<Field>, guide: list<TranslatableInterface>}
  * @phpstan-type Entry array{title: TranslatableInterface, route: string, href: string, place: string, page: ?Page, module: ?string, blocks: non-empty-array<string, Block>}
  * @phpstan-type Sheet array{label: TranslatableInterface, href: string, active: bool}
  * @phpstan-type Item array{label: TranslatableInterface, href: string, active: bool, pages: list<Sheet>}
@@ -86,7 +86,7 @@ final readonly class SettingPages
         $blocks = [];
         foreach ($grouped as $key => ['section' => $section, 'fields' => $own]) {
             $address = '' === $key ? $params : $params + [$named => $key];
-            $blocks[$key] = ['key' => $key, 'label' => $section->label ?? $title, 'params' => $address, 'href' => $this->urls->generate($route, $address), 'fields' => $own];
+            $blocks[$key] = ['key' => $key, 'label' => $section->label ?? $title, 'params' => $address, 'href' => $this->urls->generate($route, $address), 'fields' => $own, 'guide' => $section->guide ?? []];
         }
 
         return ['title' => $title, 'route' => $route, 'href' => $this->urls->generate($route, $params), 'place' => $place, 'blocks' => $blocks];
@@ -173,11 +173,20 @@ final readonly class SettingPages
         return $found;
     }
 
-    /** @return list<TranslatableInterface> */
-    public function guide(string $module): array
+    // ACMS-CORE-1408
+    /**
+     * @param Entry $entry
+     * @param Block $block
+     *
+     * @return list<TranslatableInterface>
+     */
+    public function guide(array $entry, array $block): array
     {
+        if ([] !== $block['guide'] || null === $entry['module'] || array_find_key($entry['blocks'], static fn (array $own): bool => [] === $own['guide']) !== $block['key']) {
+            return $block['guide'];
+        }
         foreach ($this->guides as $guided) {
-            if (Registry::lowerKey($this->bundles->owner($guided)) === $module) {
+            if (Registry::lowerKey($this->bundles->owner($guided)) === $entry['module']) {
                 return $guided->guide();
             }
         }

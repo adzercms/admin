@@ -182,7 +182,7 @@ final class SettingsController extends AbstractController
             'label' => $block['label'],
             'manual' => null === $module ? null : $this->guides->link($module),
             'zones' => $zones,
-            'guide' => null !== $module && null === $zone && array_key_first($entry['blocks']) === $block['key'] ? $this->pages->guide($module) : [],
+            'guide' => null === $zone ? $this->pages->guide($entry, $block) : [],
             'stored' => $this->form->stored($record, SettingForm::own($fields)),
             'refusals' => null === $saved ? [] : StaleGuard::fields($saved),
             'values' => $this->form->values($fields, $request->request->all('value')),

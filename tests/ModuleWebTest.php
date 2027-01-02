@@ -253,6 +253,16 @@ final class ModuleWebTest extends SchemaTestCase
         self::assertSame(RelayGateway::KEYS, $steps->filter('a')->attr('href'), 'the address of a step leads to the service');
     }
 
+    #[Group('ACMS-CORE-1408')]
+    #[Group('ACMS-US-0004')]
+    public function testBlockOfSettingsShowsItsOwnGuideOnItsPageOnly(): void
+    {
+        $steps = fn (string $block): array => $this->client->request('GET', self::RELAY.'/'.$block)->filter('ol li')->each(static fn (Crawler $step): string => trim($step->text()));
+
+        self::assertSame(['Copy the callback into the relay'], $steps(RelaySettings::CALLBACK));
+        self::assertSame([], $steps(RelaySettings::QUOTA));
+    }
+
     #[Group('ACMS-CORE-0934')]
     #[Group('ACMS-CORE-0147')]
     #[Group('ACMS-CORE-0981')]
