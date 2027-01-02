@@ -498,8 +498,8 @@ final class AdminWebTest extends SchemaTestCase
         self::assertEqualsCanonicalizing([$this->admin->getId(), $found->getId()], self::ids($this->fragment('/admin/users?state='.Status::Active->value)));
 
         $page = $this->client->request('GET', '/admin/users');
-        $search = $page->filter('.table-filters input[type="search"]');
-        self::assertStringEndsWith('-data', (string) $search->attr('hx-target'), 'the typed field redraws only the data of the listing');
+        $search = $page->filter('input[type="search"][hx-get]');
+        self::assertSame([1, 0], [$search->count(), $page->filter((string) $search->attr('hx-target'))->filter('input[type="search"]')->count()], 'the listing redrawn by the typed field leaves the field alone');
         self::assertCount(0, $page->filter('[id$="-data"] .table-filters'));
         self::assertNull($page->filter('.table-filters select')->attr('hx-target'), 'the choice redraws the listing whole');
     }
