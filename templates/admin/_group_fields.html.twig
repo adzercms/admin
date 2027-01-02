@@ -1,0 +1,12 @@
+{% import '@Theme/_refusal.html.twig' as refusal %}
+<label>{{ 'admin.group.name'|trans }}
+    <input type="text" name="name" value="{{ input.name ?? group.name ?? '' }}" maxlength="{{ constant('AdzerCMS\\Core\\Entity\\UserGroup::NAME') }}" required>
+    {{ refusal.of(refusals, 'name') }}
+</label>
+<label>{{ 'admin.group.note'|trans }}
+    <input type="text" name="note" value="{{ input.note ?? group.note ?? '' }}" maxlength="{{ constant('AdzerCMS\\Core\\Entity\\UserGroup::NOTE') }}">
+</label>
+{% set policy = input.policy ?? group.policy.value ?? '' %}
+<label>{{ 'admin.group.policy'|trans }} {{ hint('admin.group.policy_hint'|trans) }}
+    <select name="policy">{% for case in enum('AdzerCMS\\Core\\Account\\GroupPolicy').cases %}<option value="{{ case.value }}" {{ case.value == policy ? 'selected' }}>{{ case.label|trans }}</option>{% endfor %}</select>
+</label>

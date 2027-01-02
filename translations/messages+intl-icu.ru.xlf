@@ -25,6 +25,90 @@
         <target>Пользователей</target>
       </segment>
     </unit>
+    <unit id="admin.group.add">
+      <segment>
+        <source>admin.group.add</source>
+        <target>+ Группа доступа</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.drop_confirm">
+      <segment>
+        <source>admin.group.drop_confirm</source>
+        <target>Удалить группу доступа {name}? {count, plural, =0 {Пользователей в ней нет} one {# пользователь останется без группы} few {# пользователя останутся без группы} other {# пользователей останутся без группы}}</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.dropped">
+      <segment>
+        <source>admin.group.dropped</source>
+        <target>Группа доступа {name} удалена</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.hidden_hint">
+      <segment>
+        <source>admin.group.hidden_hint</source>
+        <target>Раздел скрыт у всех клиентов в «Настройки» → «Меню». «Разрешён» открывает его этой группе</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.name">
+      <segment>
+        <source>admin.group.name</source>
+        <target>Имя группы</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.new">
+      <segment>
+        <source>admin.group.new</source>
+        <target>Новая группа</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.note">
+      <segment>
+        <source>admin.group.note</source>
+        <target>Описание</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.policy">
+      <segment>
+        <source>admin.group.policy</source>
+        <target>Политика по умолчанию</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.policy_hint">
+      <segment>
+        <source>admin.group.policy_hint</source>
+        <target>Доступ пользователей группы к разделам, права на которые не заданы. «Всё запрещено» закрывает и разделы, которые появятся позже</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.saved">
+      <segment>
+        <source>admin.group.saved</source>
+        <target>Группа доступа сохранена</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.sections">
+      <segment>
+        <source>admin.group.sections</source>
+        <target>Права на разделы кабинета</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.taken">
+      <segment>
+        <source>admin.group.taken</source>
+        <target>Группа с таким именем уже есть</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.unnamed">
+      <segment>
+        <source>admin.group.unnamed</source>
+        <target>Укажите имя группы</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.users">
+      <segment>
+        <source>admin.group.users</source>
+        <target>Пользователи</target>
+      </segment>
+    </unit>
     <unit id="admin.journal.changes">
       <segment>
         <source>admin.journal.changes</source>
@@ -41,6 +125,12 @@
       <segment>
         <source>admin.menu.dashboard</source>
         <target>Сводка</target>
+      </segment>
+    </unit>
+    <unit id="admin.menu.groups">
+      <segment>
+        <source>admin.menu.groups</source>
+        <target>Доступ к функциям</target>
       </segment>
     </unit>
     <unit id="admin.menu.journal">
@@ -647,6 +737,12 @@
       <segment>
         <source>admin.user.new_password</source>
         <target>Новый пароль</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.no_group">
+      <segment>
+        <source>admin.user.no_group</source>
+        <target>Без группы</target>
       </segment>
     </unit>
     <unit id="admin.user.note_saved">

@@ -1,0 +1,11 @@
+{% import '@Theme/_refusal.html.twig' as refusal %}
+{% include '@Theme/_modal_header.html.twig' with {title: 'admin.group.new'|trans} only %}
+
+<div class="modal-body">
+    {{ refusal.stale(refusals) }}
+    <form hx-post="{{ path('admin_group_new') }}" hx-target="#record">
+        {{ csrf_field() }}{{ opened_field(stored) }}
+        <div class="fields">{% include '@Admin/admin/_group_fields.html.twig' %}</div>
+        <button type="submit">{{ 'core.action.create'|trans }}</button>
+    </form>
+</div>

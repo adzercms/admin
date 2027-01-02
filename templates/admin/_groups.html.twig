@@ -1,0 +1,11 @@
+{% embed '@Theme/_table.html.twig' %}
+    {% block row %}
+        {% set params = {id: row.group.id} %}
+        <tr class="clickable-row" data-href="{{ path('admin_group', params) }}">
+            <td class="{{ table.aside('name') }}"><strong>{{ clip(row.group.name) }}</strong>{{ caption(row.group.note) }}</td>
+            <td class="{{ table.aside('policy') }}">{{ row.group.policy.label|trans }}</td>
+            <td class="{{ table.aside('users') }}">{% if row.users %}<a href="{{ path('admin_users', {group: row.group.id}) }}">{{ row.users }}</a>{% else %}0{% endif %}</td>
+            {% include '@Theme/_row_actions.html.twig' with {drop: path('admin_group_drop', params), confirm: 'admin.group.drop_confirm'|trans({name: row.group.name, count: row.users})} only %}
+        </tr>
+    {% endblock %}
+{% endembed %}

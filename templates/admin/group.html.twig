@@ -1,0 +1,35 @@
+{% extends '@Theme/panel.html.twig' %}
+
+{% import '@Theme/_refusal.html.twig' as refusal %}
+
+{% block title %}{{ group.name }}{% endblock %}
+
+{% block actions %}
+    {% if users %}<a class="button secondary" href="{{ path('admin_users', {group: group.id}) }}">{{ 'admin.group.users'|trans }} <span class="count">{{ users }}</span></a>{% endif %}
+    <form method="post" action="{{ path('admin_group_drop', {id: group.id}) }}" data-confirm="{{ 'admin.group.drop_confirm'|trans({name: group.name, count: users}) }}">
+        {{ csrf_field() }}<button type="submit" class="danger">{{ 'core.action.drop'|trans }}</button>
+    </form>
+    <a class="button secondary" href="{{ path('admin_groups') }}">{{ 'core.action.to_list'|trans }}</a>
+{% endblock %}
+
+{% block page %}
+{{ refusal.stale(refusals) }}
+<form method="post" action="{{ path('admin_group', {id: group.id}) }}">
+    {{ csrf_field() }}{{ opened_field(stored) }}
+    <div class="section">
+        <div class="fields">{% include '@Admin/admin/_group_fields.html.twig' %}</div>
+    </div>
+    <div class="section">
+        <div class="section-head"><h3>{{ 'admin.group.sections'|trans }}</h3></div>
+        <div class="fields">
+            {% for section in sections %}
+                {% set right = input.rights[section.item.route] ?? group.right(section.item.route).value %}
+                <label>{{ section.item.label|trans }}{% if section.hidden %} {{ hint('admin.group.hidden_hint'|trans) }}{% endif %}
+                    <select name="rights[{{ section.item.route }}]">{% for case in enum('AdzerCMS\\Core\\Account\\SectionRight').cases %}<option value="{{ case.value }}" {{ case.value == right ? 'selected' }}>{{ case.label|trans }}</option>{% endfor %}</select>
+                </label>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="section"><button type="submit">{{ 'core.action.save'|trans }}</button></div>
+</form>
+{% endblock %}

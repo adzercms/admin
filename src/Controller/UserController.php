@@ -24,6 +24,7 @@ use AdzerCMS\Core\Notice\Notifier;
 use AdzerCMS\Core\Notice\Secret;
 use AdzerCMS\Core\Notice\Status as NoticeStatus;
 use AdzerCMS\Core\Repository\ConsentRepository;
+use AdzerCMS\Core\Repository\UserGroupRepository;
 use AdzerCMS\Core\Repository\UserRepository;
 use AdzerCMS\Core\Setting\Toggle;
 use AdzerCMS\Core\Ui\Back;
@@ -64,6 +65,7 @@ final class UserController extends AbstractController
         private readonly UserRemoval $removal,
         private readonly PageTabs $pages,
         private readonly Roles $roles,
+        private readonly UserGroupRepository $groups,
         private readonly EntityManagerInterface $em,
         private readonly GuardedSave $saves,
         private readonly ConsentRepository $consents,
@@ -131,6 +133,7 @@ final class UserController extends AbstractController
             'place' => $place,
             'place_label' => $this->places?->label(),
             'roles' => $this->roles->chosen(),
+            'groups' => $this->groups->names(),
         ]);
     }
 
@@ -172,6 +175,7 @@ final class UserController extends AbstractController
             'kept' => $user !== $operator && [] !== $this->removal->kept($user),
             'fragment' => $fragment,
             'roles' => $this->roles->chosen(),
+            'groups' => self::PROFILE === $tab ? $this->groups->names() : [],
             'advertising' => self::PROFILE === $tab ? $this->consents->latest(ConsentKind::Advertising, $user) : null,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
@@ -179,7 +183,7 @@ final class UserController extends AbstractController
     private static function profile(User $user): Stored
     {
         return new Stored('user/'.$user->getId(), [
-            $user->getComment(), $user->getLastName(), $user->getFirstName(), $user->getMiddleName(), $user->getPhone(), $user->getEmail(), $user->getStatus(), $user->getRole(),
+            $user->getComment(), $user->getLastName(), $user->getFirstName(), $user->getMiddleName(), $user->getPhone(), $user->getEmail(), $user->getStatus(), $user->getRole(), $user->getGroup()?->getId(),
         ]);
     }
 
@@ -355,6 +359,9 @@ final class UserController extends AbstractController
 
             if ($this->roles->chosen()) {
                 $user->setRole($input->getEnum('role', Role::class, Role::User));
+                if ($input->has('group')) {
+                    $user->setGroup($this->groups->find((int) $input->getString('group')));
+                }
             } elseif (null === $user->getId()) {
                 $user->setRole(Role::Admin);
             }

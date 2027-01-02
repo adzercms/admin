@@ -25,6 +25,90 @@
         <target>Users</target>
       </segment>
     </unit>
+    <unit id="admin.group.add">
+      <segment>
+        <source>admin.group.add</source>
+        <target>+ Access group</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.drop_confirm">
+      <segment>
+        <source>admin.group.drop_confirm</source>
+        <target>Delete the access group {name}? {count, plural, =0 {It has no users} one {# user stays without a group} other {# users stay without a group}}</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.dropped">
+      <segment>
+        <source>admin.group.dropped</source>
+        <target>The access group {name} is deleted</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.hidden_hint">
+      <segment>
+        <source>admin.group.hidden_hint</source>
+        <target>The section is hidden from all customers in "Settings" → "Menu". "Allowed" opens it to this group</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.name">
+      <segment>
+        <source>admin.group.name</source>
+        <target>Group name</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.new">
+      <segment>
+        <source>admin.group.new</source>
+        <target>New group</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.note">
+      <segment>
+        <source>admin.group.note</source>
+        <target>Description</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.policy">
+      <segment>
+        <source>admin.group.policy</source>
+        <target>Default policy</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.policy_hint">
+      <segment>
+        <source>admin.group.policy_hint</source>
+        <target>Access of the users of the group to the sections without a right of their own. "Everything is denied" closes the sections that appear later too</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.saved">
+      <segment>
+        <source>admin.group.saved</source>
+        <target>The access group is saved</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.sections">
+      <segment>
+        <source>admin.group.sections</source>
+        <target>Rights to the sections of the account area</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.taken">
+      <segment>
+        <source>admin.group.taken</source>
+        <target>There is a group with this name already</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.unnamed">
+      <segment>
+        <source>admin.group.unnamed</source>
+        <target>Enter the name of the group</target>
+      </segment>
+    </unit>
+    <unit id="admin.group.users">
+      <segment>
+        <source>admin.group.users</source>
+        <target>Users</target>
+      </segment>
+    </unit>
     <unit id="admin.journal.changes">
       <segment>
         <source>admin.journal.changes</source>
@@ -41,6 +125,12 @@
       <segment>
         <source>admin.menu.dashboard</source>
         <target>Dashboard</target>
+      </segment>
+    </unit>
+    <unit id="admin.menu.groups">
+      <segment>
+        <source>admin.menu.groups</source>
+        <target>Access to functions</target>
       </segment>
     </unit>
     <unit id="admin.menu.journal">
@@ -647,6 +737,12 @@
       <segment>
         <source>admin.user.new_password</source>
         <target>New password</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.no_group">
+      <segment>
+        <source>admin.user.no_group</source>
+        <target>No group</target>
       </segment>
     </unit>
     <unit id="admin.user.note_saved">
