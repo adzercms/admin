@@ -2,17 +2,19 @@
 {% set own = user is same as(app.user) %}
 {% set status = user.status.value %}
 {% set listed = listed ?? true %}
+{% set acts = enum('AdzerCMS\\Admin\\UserAct') %}
 {% include '@Theme/_menu.html.twig' with {id: 'user-menu-' ~ user.id, label: label|default(null), groups: [
     [
-        listed ? {href: admin('user', params), label: 'core.action.edit'},
+        listed ? {href: admin('user', params), label: 'core.action.edit', act: 'edit'},
         {route: 'admin_user_password_form', params: params, label: 'admin.user.new_password'},
     ]|filter(action => action)|merge(listed ? record_items('user', user.id, 'record') : []),
-    own ? [] : [
-        status == 'active'
-            ? {route: 'admin_user_state', params: params, hidden: {status: 'stopped'}, post: true, label: 'admin.user.stop', confirm: t('admin.user.stop_confirm', {login: name})}
-            : {route: 'admin_user_state', params: params, hidden: {status: 'active'}, post: true, label: 'admin.user.serve'},
-        kept and status != 'archived' ? {route: 'admin_user_state', params: params, hidden: {status: 'archived'}, post: true, label: 'admin.user.archive', confirm: t('admin.user.archive_confirm', {login: name})},
-        kept ? null : {route: 'admin_user_drop', params: params, post: true, back: false, danger: true, label: 'core.action.drop', confirm: t('admin.user.drop_confirm', params)},
-    ]|filter(action => action),
-    (listed ? record_items('user', user.id, 'related') : [])|merge(listed and user.enterable and entrance() ? [{href: entrance({_switch_user: user.id}), label: 'admin.user.switch'}] : []),
+    (own ? [] : [
+        status == 'active' ? acts.Stop : acts.Serve,
+        kept and status != 'archived' ? acts.Archive,
+        kept ? null : acts.Drop,
+    ])|filter(act => act)|map(act => {
+        route: 'admin_users_change', params: {}, hidden: {op: act.value, id: user.id}, post: true, back: listed or act.value != acts.Drop.value,
+        act: act.value, danger: act.value == acts.Drop.value, label: act.label, confirm: act.question(name),
+    }),
+    (listed ? record_items('user', user.id, 'related') : [])|merge(listed and user.enterable and entrance() ? [{href: entrance({_switch_user: user.id}), label: 'admin.user.switch', act: 'enter'}] : []),
 ]} only %}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AdzerCMS\Admin\Controller;
 
+use AdzerCMS\Admin\UserActs;
 use AdzerCMS\Contracts\Account\Newcomer;
 use AdzerCMS\Contracts\Account\UserCreation;
 use AdzerCMS\Contracts\Account\UserPlaces;
@@ -12,6 +13,7 @@ use AdzerCMS\Contracts\Ui\Tabs;
 use AdzerCMS\Core\Account\ConsentKind;
 use AdzerCMS\Core\Account\ContactKind;
 use AdzerCMS\Core\Account\Contacts;
+use AdzerCMS\Core\Account\LoginNames;
 use AdzerCMS\Core\Account\Password;
 use AdzerCMS\Core\Account\Role;
 use AdzerCMS\Core\Account\Roles;
@@ -31,6 +33,7 @@ use AdzerCMS\Core\Ui\Back;
 use AdzerCMS\Core\Ui\Fragment;
 use AdzerCMS\Core\Ui\GuardedSave;
 use AdzerCMS\Core\Ui\PageTabs;
+use AdzerCMS\Core\Ui\Picked;
 use AdzerCMS\Core\Ui\Stored;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -48,6 +51,8 @@ use function Symfony\Component\Translation\t;
 #[IsGranted(Role::ADMIN)]
 final class UserController extends AbstractController
 {
+    private const LIST = 'admin_users';
+    private const CHANGE = 'admin_users_change';
     private const RECORD = 'admin_user';
     private const PROFILE = 'profile';
     private const NOTES = 'notes';
@@ -61,6 +66,8 @@ final class UserController extends AbstractController
     public function __construct(
         private readonly UserRepository $users,
         private readonly UserRows $rows,
+        private readonly UserActs $acts,
+        private readonly LoginNames $logins,
         private readonly Contacts $contacts,
         private readonly UserRemoval $removal,
         private readonly PageTabs $pages,
@@ -77,12 +84,13 @@ final class UserController extends AbstractController
         $this->places = [...$places][0] ?? null;
     }
 
-    #[Route('', name: 'admin_users', methods: ['GET'])]
+    #[Route('', name: self::LIST, methods: ['GET'])]
     public function index(Request $request): Response
     {
         $archive = 'archive' === $request->query->get('tab');
         $offered = $this->here() || [] !== ($this->places?->places() ?? []);
-        $context = $this->rows->listing($request, 'admin_users', $archive, $archive ? ['tab' => 'archive'] : [], creation: $offered ? [['route' => 'admin_user_new', 'params' => [], 'label' => t('admin.users.add')]] : []);
+        $context = $this->rows->listing($request, self::LIST, $archive, $archive ? ['tab' => 'archive'] : [], creation: $offered ? [['route' => 'admin_user_new', 'params' => [], 'label' => t('admin.users.add')]] : []);
+        $context['tools'] = ['action' => $this->generateUrl(self::CHANGE), 'items' => $this->acts->tools($archive, $context['groups'])];
 
         if ($request->headers->has('HX-Request')) {
             return $this->render(UserRows::TEMPLATE, $context);
@@ -110,7 +118,7 @@ final class UserController extends AbstractController
             if (null === $error) {
                 $this->addFlash('success', t('admin.user.placed', ['place' => $places[$place]]));
 
-                return Fragment::go($this->generateUrl('admin_users'));
+                return Fragment::go($this->generateUrl(self::LIST));
             }
         } elseif ($request->isMethod('POST')) {
             $error = $this->fill($user, $request, $hasher);
@@ -192,43 +200,28 @@ final class UserController extends AbstractController
         return new Stored('user_note/'.$user->getId(), [$user->getNote()]);
     }
 
-    #[Route('/{id}/drop', name: 'admin_user_drop', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function drop(User $user, #[CurrentUser] User $operator): Response
+    // ACMS-UI-0277
+    #[Route('', name: self::CHANGE, methods: ['POST'])]
+    public function change(#[CurrentUser] User $operator, Request $request): Response
     {
-        $id = $user->getId();
-        $refusal = $this->removal->refusal($user, $operator) ?? $this->removal->remove($user);
+        $op = $request->request->getString('op');
+        $users = $this->users->findBy(['id' => Picked::ids($request->request)]);
+        $logins = $this->logins->ofMany($users);
+        $outcomes = ([] === $users ? null : $this->acts->apply($op, $operator, ...$users)) ?? throw $this->createNotFoundException();
+        $refusals = array_filter($outcomes);
+        $done = array_keys(array_diff_key($outcomes, $refusals));
+        $isSole = 1 === \count($logins);
 
-        if (null !== $refusal) {
-            $this->addFlash('error', $refusal->reason);
-
-            return $this->redirectToRoute(self::RECORD, ['id' => $id]);
+        if ([] !== $done) {
+            $this->addFlash('success', UserActs::done($op, \count($done), $logins[$done[0]]));
+        }
+        foreach ($refusals as $id => $refusal) {
+            $this->addFlash('error', $isSole ? $refusal->reason : t('admin.user.refused', ['login' => $logins[$id], 'reason' => $refusal->reason]));
         }
 
-        $this->addFlash('success', t('admin.user.removed', ['id' => $id]));
-
-        return $this->redirectToRoute('admin_users');
-    }
-
-    #[Route('/{id}/state', name: 'admin_user_state', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function state(User $user, #[CurrentUser] User $operator, Request $request): Response
-    {
-        $status = $request->request->getEnum('status', Status::class) ?? throw $this->createNotFoundException();
-
-        if ($user !== $operator && $status !== $user->getStatus()) {
-            $this->removal->serve($user, $status);
-            $this->addFlash('success', t(match ($status) {
-                Status::Active => 'admin.user.served',
-                Status::Stopped => 'admin.user.stopped',
-                Status::Archived => 'admin.user.archived',
-            }, ['id' => $user->getId()]));
-        }
-
-        return $this->back($request, $user);
-    }
-
-    private function back(Request $request, User $user): Response
-    {
-        return $this->redirect(Back::of($request, $this->generateUrl(self::RECORD, ['id' => $user->getId()])));
+        return $this->redirect(Back::of($request, $isSole && [] !== $refusals
+            ? $this->generateUrl(self::RECORD, ['id' => array_key_first($logins)])
+            : $this->generateUrl(self::LIST)));
     }
 
     #[Route('/{id}/password', name: 'admin_user_password_form', requirements: ['id' => '\d+'], methods: ['GET'])]

@@ -643,16 +643,22 @@
         <target>В архив</target>
       </segment>
     </unit>
-    <unit id="admin.user.archive_confirm">
+    <unit id="admin.user.archive_act">
       <segment>
-        <source>admin.user.archive_confirm</source>
-        <target>В архив {login}?</target>
+        <source>admin.user.archive_act</source>
+        <target>Вы переводите в архив:</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.archive_title">
+      <segment>
+        <source>admin.user.archive_title</source>
+        <target>Перевод пользователя в архив</target>
       </segment>
     </unit>
     <unit id="admin.user.archived">
       <segment>
         <source>admin.user.archived</source>
-        <target>Пользователь #{id} в архиве</target>
+        <target>{count, plural, =1 {Пользователь {login} в архиве} other {В архиве пользователей: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.comment">
@@ -673,10 +679,22 @@
         <target>Удалена пользователем</target>
       </segment>
     </unit>
-    <unit id="admin.user.drop_confirm">
+    <unit id="admin.user.drop_act">
       <segment>
-        <source>admin.user.drop_confirm</source>
-        <target>Удалить пользователя #{id}? Вместе с ним удалятся его записи в модулях.</target>
+        <source>admin.user.drop_act</source>
+        <target>Вы удаляете:</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.drop_title">
+      <segment>
+        <source>admin.user.drop_title</source>
+        <target>Удаление пользователя</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.drop_warning">
+      <segment>
+        <source>admin.user.drop_warning</source>
+        <target>Удаление учётной записи пользователя приведёт к удалению всех его записей в модулях.</target>
       </segment>
     </unit>
     <unit id="admin.user.email">
@@ -689,6 +707,12 @@
       <segment>
         <source>admin.user.first_name</source>
         <target>Имя</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.grouped">
+      <segment>
+        <source>admin.user.grouped</source>
+        <target>{count, plural, =1 {Группа доступа пользователя {login} изменена} other {Группа доступа изменена, пользователей: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.here">
@@ -829,6 +853,12 @@
         <target>Профиль</target>
       </segment>
     </unit>
+    <unit id="admin.user.refused">
+      <segment>
+        <source>admin.user.refused</source>
+        <target>{login}: {reason}</target>
+      </segment>
+    </unit>
     <unit id="admin.user.registered">
       <segment>
         <source>admin.user.registered</source>
@@ -838,7 +868,7 @@
     <unit id="admin.user.removed">
       <segment>
         <source>admin.user.removed</source>
-        <target>Пользователь #{id} удалён</target>
+        <target>{count, plural, =1 {Пользователь {login} удалён} other {Удалено пользователей: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.role">
@@ -862,7 +892,7 @@
     <unit id="admin.user.served">
       <segment>
         <source>admin.user.served</source>
-        <target>Пользователь #{id} включён</target>
+        <target>{count, plural, =1 {Пользователь {login} включён} other {Включено пользователей: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.stop">
@@ -871,16 +901,22 @@
         <target>Выключить</target>
       </segment>
     </unit>
-    <unit id="admin.user.stop_confirm">
+    <unit id="admin.user.stop_act">
       <segment>
-        <source>admin.user.stop_confirm</source>
-        <target>Выключить {login}?</target>
+        <source>admin.user.stop_act</source>
+        <target>Вы выключаете:</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.stop_title">
+      <segment>
+        <source>admin.user.stop_title</source>
+        <target>Выключение пользователя</target>
       </segment>
     </unit>
     <unit id="admin.user.stopped">
       <segment>
         <source>admin.user.stopped</source>
-        <target>Пользователь #{id} выключен</target>
+        <target>{count, plural, =1 {Пользователь {login} выключен} other {Выключено пользователей: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.switch">

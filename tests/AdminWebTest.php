@@ -12,6 +12,7 @@ use AdzerCMS\Contracts\Setting\Page;
 use AdzerCMS\Contracts\Ui\Scheme;
 use AdzerCMS\Core\Account\Avatars;
 use AdzerCMS\Core\Account\ConsentKind;
+use AdzerCMS\Core\Account\LoginNames;
 use AdzerCMS\Core\Account\Password;
 use AdzerCMS\Core\Account\Role;
 use AdzerCMS\Core\Account\Status;
@@ -24,6 +25,7 @@ use AdzerCMS\Core\Entity\Consent;
 use AdzerCMS\Core\Entity\Login;
 use AdzerCMS\Core\Entity\Notice;
 use AdzerCMS\Core\Entity\User;
+use AdzerCMS\Core\Entity\UserGroup;
 use AdzerCMS\Core\Notice\MailChannel;
 use AdzerCMS\Core\Notice\QuietHours;
 use AdzerCMS\Core\Repository\UserRepository;
@@ -44,6 +46,7 @@ use AdzerCMS\Core\Tests\Pictures;
 use AdzerCMS\Core\Tests\Queries;
 use AdzerCMS\Core\Tests\SchemaTestCase;
 use AdzerCMS\Core\Tests\Ui\Fixture\Ledger;
+use AdzerCMS\Core\Ui\Back;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
@@ -433,6 +436,65 @@ final class AdminWebTest extends SchemaTestCase
         }
     }
 
+    #[Group('ACMS-UI-0277')]
+    #[Group('ACMS-UI-0322')]
+    #[Group('ACMS-CORE-1373')]
+    #[Group('ACMS-US-0003')]
+    #[Group('ACMS-US-0120')]
+    public function testToolsActOnEveryPickedUserWhoseMenuOffersTheAct(): void
+    {
+        $users = array_map(fn (string $phone): User => $this->record($phone), ['79990000010', '79990000011', '79990000012']);
+        $group = new UserGroup('Partners');
+        $this->em->persist($group);
+        $users[0]->setGroup($group);
+        $this->em->flush();
+        $all = [...$users, $this->admin];
+        $ids = array_map(static fn (User $user): string => (string) $user->getId(), $all);
+        $logins = self::service(LoginNames::class)->ofMany($users);
+        $this->client->loginUser($this->admin);
+
+        $page = $this->arrive('/admin/users');
+        self::assertSame(
+            ['edit', 'serve', 'stop', 'archive', 'drop', 'group-0', 'group-'.$group->getId(), 'enter'],
+            $page->filter('form.table-tools [data-tool]')->extract(['data-tool']),
+        );
+        $offered = static fn (User $of): ?string => $page->filter(\sprintf('tr[data-href="/admin/users/%d"]', $of->getId()))->attr('data-acts');
+        self::assertSame(['group-0', 'group-'.$group->getId(), null], [$offered($users[0]), $offered($users[1]), $offered($this->admin)], 'the own group of a user is out of the choice, an administrator has none');
+
+        $act = function (string $op, array $picked, string $key, int $count) use ($logins): void {
+            $this->post('/admin/users', ['op' => $op, 'ids' => $picked, Back::FIELD => '/admin/users?sort=id']);
+            self::assertResponseRedirects('/admin/users?sort=id');
+            self::assertSame(self::phrase($key, ['count' => $count, 'login' => current($logins)]), self::toast($this->client->followRedirect(), 'success'));
+        };
+        $read = fn (\Closure $value): array => array_map(fn (User $user): mixed => $value($this->reread($user)), $all);
+        $groups = static fn (User $user): ?string => $user->getGroup()?->getName();
+        $states = static fn (User $user): Status => $user->getStatus();
+
+        $act('group-'.$group->getId(), $ids, 'admin.user.grouped', 2);
+        self::assertSame(['Partners', 'Partners', 'Partners', null], $read($groups));
+        $act('group-0', [$ids[0]], 'admin.user.grouped', 1);
+        self::assertSame([null, 'Partners', 'Partners', null], $read($groups));
+
+        $act('stop', $ids, 'admin.user.stopped', 3);
+        self::assertSame([Status::Stopped, Status::Stopped, Status::Stopped, Status::Active], $read($states), 'the own record stays served');
+        $act('serve', [$ids[0]], 'admin.user.served', 1);
+        self::assertSame([Status::Active, Status::Stopped, Status::Stopped, Status::Active], $read($states));
+
+        $policy = self::service(OpenPolicy::class);
+        $policy->kept = [(int) $ids[1] => new Refusal(new TranslatableMessage('The record has operations'))];
+        $policy->held = new Refusal(new TranslatableMessage('The server still holds the account'));
+        $this->post('/admin/users', ['op' => 'drop', 'ids' => $ids]);
+        self::assertResponseRedirects('/admin/users');
+        self::assertEqualsCanonicalizing(
+            array_map(static fn (string $id): string => self::phrase('admin.user.refused', ['login' => $logins[(int) $id], 'reason' => 'The server still holds the account']), [$ids[0], $ids[2]]),
+            $this->client->followRedirect()->filter('.toast-error')->each(static fn (Crawler $toast): string => trim($toast->text())),
+            'a refusal names its record, a record without the act in its menu is passed over',
+        );
+
+        $this->post('/admin/users', ['op' => 'group-999999', 'ids' => $ids]);
+        self::assertResponseStatusCodeSame(404);
+    }
+
     #[Group('ACMS-UI-0015')]
     #[Group('ACMS-UI-0016')]
     #[Group('ACMS-UI-0255')]
@@ -453,7 +515,7 @@ final class AdminWebTest extends SchemaTestCase
         $login = self::phrase('core.user.login');
         self::assertSame(
             [$login, Ledger::LABEL, self::phrase('core.user.created'), self::phrase('core.column.status'), ''],
-            $listing->filter('thead th')->each(static fn (Crawler $head): string => trim($head->text())),
+            $listing->filter('thead th:not(.row-pick)')->each(static fn (Crawler $head): string => trim($head->text())),
         );
 
         $row = 'u'.$owing->getId();
@@ -498,6 +560,7 @@ final class AdminWebTest extends SchemaTestCase
         self::assertEqualsCanonicalizing([$this->admin->getId(), $found->getId()], self::ids($this->fragment('/admin/users?state='.Status::Active->value)));
 
         $page = $this->client->request('GET', '/admin/users');
+        self::assertCount(0, $page->filter('.table-filters [name="role"]'), 'no feature module has a cabinet section');
         $search = $page->filter('input[type="search"][hx-get]');
         self::assertSame([1, 0], [$search->count(), $page->filter((string) $search->attr('hx-target'))->filter('input[type="search"]')->count()], 'the listing redrawn by the typed field leaves the field alone');
         self::assertCount(0, $page->filter('[id$="-data"] .table-filters'));
@@ -566,10 +629,10 @@ final class AdminWebTest extends SchemaTestCase
         self::assertResponseIsSuccessful();
 
         $page = $this->client->request('GET', \sprintf('/admin/users/%d', $id));
-        self::assertNotSame('', (string) $page->filter('form[action$="/drop"] button')->attr('data-confirm'), 'the removal asks first');
-        self::assertCount(0, $page->filter('.menu input[name="status"][value="archived"]'));
+        self::assertNotSame('', (string) $page->filter('button[data-act="drop"]')->attr('data-confirm'), 'the removal asks first');
+        self::assertCount(0, $page->filter('button[data-act="archive"]'));
 
-        $this->post(\sprintf('/admin/users/%d/drop', $id));
+        $this->post('/admin/users', ['op' => 'drop', 'id' => $id]);
         self::assertResponseRedirects('/admin/users');
 
         self::assertNull(self::service(UserRepository::class)->find($id));
@@ -589,13 +652,13 @@ final class AdminWebTest extends SchemaTestCase
         $policy->held = new Refusal(new TranslatableMessage('The server still holds the account'));
         $this->client->loginUser($this->admin);
 
-        $this->post($url.'/drop');
+        $this->post('/admin/users', ['op' => 'drop', 'id' => $id]);
         self::assertResponseRedirects($url);
         self::assertSame('The server still holds the account', self::toast($this->client->followRedirect(), 'error'));
         self::assertNotNull(self::service(UserRepository::class)->find($id));
 
         $policy->held = null;
-        $this->post($url.'/drop');
+        $this->post('/admin/users', ['op' => 'drop', 'id' => $id]);
         self::assertResponseRedirects('/admin/users');
         self::assertNull(self::service(UserRepository::class)->find($id));
     }
@@ -609,10 +672,10 @@ final class AdminWebTest extends SchemaTestCase
         $url = \sprintf('/admin/users/%d', $this->admin->getId());
 
         $own = $this->client->request('GET', $url);
-        self::assertCount(0, $own->filter('form[action$="/drop"], form[action$="/state"]'));
+        self::assertCount(0, $own->filter('input[name="op"]'));
         self::assertCount(0, $own->filter('[name="status"], [name="role"]'));
 
-        $this->post($url.'/drop');
+        $this->post('/admin/users', ['op' => 'drop', 'id' => $this->admin->getId()]);
         self::assertResponseRedirects($url);
         self::assertSame(self::phrase('core.user.remove_self'), self::toast($this->client->followRedirect(), 'error'));
 
@@ -622,7 +685,7 @@ final class AdminWebTest extends SchemaTestCase
         self::assertSame(Status::Active, $kept->getStatus());
 
         $page = $this->client->request('GET', \sprintf('/admin/users/%d', $other->getId()));
-        self::assertCount(1, $page->filter('form[action$="/drop"]'));
+        self::assertCount(1, $page->filter('button[data-act="drop"]'));
         self::assertCount(1, $page->filter('select[name="status"]'));
     }
 

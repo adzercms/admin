@@ -237,7 +237,7 @@ final class ModuleWebTest extends SchemaTestCase
         self::assertSame(0, $links('/admin/settings', self::SOURCES), 'the settings have no extensions page');
         foreach ([self::MODULES, '/admin/modules/admin', self::OPERATIONS, self::SOURCE.'new'] as $path) {
             $this->client->request('GET', $path);
-            self::assertResponseRedirects('/', null, $path);
+            self::assertResponseRedirects('/admin', null, $path);
         }
         $this->client->request('GET', self::SOURCES);
         self::assertResponseStatusCodeSame(404);

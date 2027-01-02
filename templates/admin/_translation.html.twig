@@ -3,7 +3,7 @@
 
 <div class="modal-body">
     {% if error %}{{ refusal.reason(error) }}{% endif %}
-    <form hx-post="{{ path('admin_translation', {locale: locale, domain: domain, message: message}) }}" hx-target="#record">
+    <form hx-post="{{ path('admin_reference_translation', {locale: locale, domain: domain, message: message}) }}" hx-target="#record">
         {{ csrf_field() }}{{ opened_field(opened) }}
         <div class="fields">
             <label class="field-wide">{{ 'admin.translation.value'|trans }}

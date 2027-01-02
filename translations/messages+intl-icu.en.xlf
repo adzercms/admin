@@ -643,16 +643,22 @@
         <target>Archive</target>
       </segment>
     </unit>
-    <unit id="admin.user.archive_confirm">
+    <unit id="admin.user.archive_act">
       <segment>
-        <source>admin.user.archive_confirm</source>
-        <target>Archive {login}?</target>
+        <source>admin.user.archive_act</source>
+        <target>You are archiving:</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.archive_title">
+      <segment>
+        <source>admin.user.archive_title</source>
+        <target>Archiving a user</target>
       </segment>
     </unit>
     <unit id="admin.user.archived">
       <segment>
         <source>admin.user.archived</source>
-        <target>User #{id} archived</target>
+        <target>{count, plural, =1 {User {login} archived} other {Users archived: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.comment">
@@ -673,10 +679,22 @@
         <target>Deleted by the user</target>
       </segment>
     </unit>
-    <unit id="admin.user.drop_confirm">
+    <unit id="admin.user.drop_act">
       <segment>
-        <source>admin.user.drop_confirm</source>
-        <target>Delete user #{id}? Their records in modules will be deleted too.</target>
+        <source>admin.user.drop_act</source>
+        <target>You are deleting:</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.drop_title">
+      <segment>
+        <source>admin.user.drop_title</source>
+        <target>Deleting a user</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.drop_warning">
+      <segment>
+        <source>admin.user.drop_warning</source>
+        <target>Deleting the account of a user deletes all its records in modules.</target>
       </segment>
     </unit>
     <unit id="admin.user.email">
@@ -689,6 +707,12 @@
       <segment>
         <source>admin.user.first_name</source>
         <target>First name</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.grouped">
+      <segment>
+        <source>admin.user.grouped</source>
+        <target>{count, plural, =1 {The access group of user {login} is changed} other {The access group is changed, users: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.here">
@@ -829,6 +853,12 @@
         <target>Profile</target>
       </segment>
     </unit>
+    <unit id="admin.user.refused">
+      <segment>
+        <source>admin.user.refused</source>
+        <target>{login}: {reason}</target>
+      </segment>
+    </unit>
     <unit id="admin.user.registered">
       <segment>
         <source>admin.user.registered</source>
@@ -838,7 +868,7 @@
     <unit id="admin.user.removed">
       <segment>
         <source>admin.user.removed</source>
-        <target>User #{id} deleted</target>
+        <target>{count, plural, =1 {User {login} deleted} other {Users deleted: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.role">
@@ -862,7 +892,7 @@
     <unit id="admin.user.served">
       <segment>
         <source>admin.user.served</source>
-        <target>User #{id} is on</target>
+        <target>{count, plural, =1 {User {login} is on} other {Users turned on: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.stop">
@@ -871,16 +901,22 @@
         <target>Turn off</target>
       </segment>
     </unit>
-    <unit id="admin.user.stop_confirm">
+    <unit id="admin.user.stop_act">
       <segment>
-        <source>admin.user.stop_confirm</source>
-        <target>Turn off {login}?</target>
+        <source>admin.user.stop_act</source>
+        <target>You are turning off:</target>
+      </segment>
+    </unit>
+    <unit id="admin.user.stop_title">
+      <segment>
+        <source>admin.user.stop_title</source>
+        <target>Turning a user off</target>
       </segment>
     </unit>
     <unit id="admin.user.stopped">
       <segment>
         <source>admin.user.stopped</source>
-        <target>User #{id} is off</target>
+        <target>{count, plural, =1 {User {login} is off} other {Users turned off: #}}</target>
       </segment>
     </unit>
     <unit id="admin.user.switch">

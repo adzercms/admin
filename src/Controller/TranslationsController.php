@@ -22,7 +22,7 @@ final class TranslationsController extends AbstractController
     {
     }
 
-    #[Route('/{locale}/{domain}/{message}', name: 'admin_translation', requirements: ['message' => '[^/]+'], methods: ['GET', 'POST'])]
+    #[Route('/{locale}/{domain}/{message}', name: 'admin_reference_translation', requirements: ['message' => '[^/]+'], methods: ['GET', 'POST'])]
     public function translation(string $locale, string $domain, string $message, Request $request): Response
     {
         $text = $this->form->text($locale, $domain, $message) ?? throw $this->createNotFoundException();

@@ -59,6 +59,58 @@ final class GroupWebTest extends SchemaTestCase
         self::assertResponseIsSuccessful('a required page is never closed');
     }
 
+    /** @return iterable<string, array{GroupPolicy, array<string, SectionRight>, string, list<string>, list<string>}> */
+    public static function administrators(): iterable
+    {
+        yield 'a section is denied' => [
+            GroupPolicy::Common, ['admin_users' => SectionRight::Denied], '/admin',
+            ['/admin', '/admin/journal', '/admin/sections'], ['/admin/users', '/admin/users/new', '/admin/settings', self::LIST],
+        ];
+        yield 'everything but a section is denied' => [
+            GroupPolicy::Denied, ['admin_journal' => SectionRight::Allowed, 'admin_settings' => SectionRight::Allowed], '/admin/journal',
+            ['/admin/journal', '/admin/sections'], ['/admin', '/admin/users', '/admin/settings', self::LIST],
+        ];
+        yield 'everything is denied' => [GroupPolicy::Denied, [], '/admin/sections', ['/admin/sections'], ['/admin', '/admin/journal', '/admin/settings', self::LIST]];
+    }
+
+    /**
+     * @param array<string, SectionRight> $rights
+     * @param list<string>                $open
+     * @param list<string>                $closed
+     */
+    #[Group('ACMS-CORE-1414')]
+    #[Group('ACMS-CORE-1415')]
+    #[Group('ACMS-CORE-1419')]
+    #[Group('ACMS-US-0120')]
+    #[DataProvider('administrators')]
+    public function testAdministratorOfAGroupOpensItsSectionsOnly(GroupPolicy $policy, array $rights, string $home, array $open, array $closed): void
+    {
+        $group = (new UserGroup('Помощники', Role::Admin))->setPolicy($policy);
+        foreach ($rights as $route => $right) {
+            $group->setRight($route, $right);
+        }
+        $this->em->persist($group);
+        $this->admin()->setGroup($group);
+        $this->em->flush();
+
+        $page = $this->arrive('/admin/sections');
+        self::assertSame($home, $page->filter('.header-logo')->attr('href'));
+        $links = $page->filter('.nav-section-admin a, .board-item')->extract(['href']);
+        self::assertSame([], array_diff($open, $links));
+        self::assertSame([], array_intersect($closed, $links));
+
+        foreach ($open as $path) {
+            $this->client->request('GET', $path);
+            self::assertResponseIsSuccessful($path);
+        }
+        foreach ($closed as $path) {
+            $this->client->request('GET', $path);
+            self::assertResponseRedirects($home, null, $path);
+        }
+        $this->client->request('GET', '/profile');
+        self::assertResponseIsSuccessful('the sections of the account area are not of the group');
+    }
+
     #[Group('ACMS-CORE-1409')]
     #[Group('ACMS-US-0120')]
     public function testAdministratorMakesAGroupAndGivesItsRights(): void
@@ -96,7 +148,7 @@ final class GroupWebTest extends SchemaTestCase
         $this->admin();
         $group = $this->group('Группа', GroupPolicy::Common, SectionRight::Denied);
         $customer = $this->record('79990000010')->setGroup($group);
-        $other = $this->record('79990000011');
+        $this->record('79990000011');
         $this->em->flush();
         $listed = fn (): array => $this->arrive('/admin/users?group='.$group->getId())->filter('tr.clickable-row')->extract(['data-href']);
 
@@ -104,11 +156,6 @@ final class GroupWebTest extends SchemaTestCase
         $row = $this->arrive(self::LIST)->filter('tr.clickable-row');
         self::assertSame('/admin/users?group='.$group->getId(), $row->filter('td a')->attr('href'));
         self::assertSame(self::phrase('admin.group.drop_confirm', ['name' => 'Группа', 'count' => 1]), $row->filter('form')->attr('data-confirm'));
-
-        $other->setGroup($group)->setRole(Role::Admin);
-        self::assertNull($other->getGroup(), 'an administrator is out of the groups');
-        $other->setGroup($group);
-        self::assertNull($other->getGroup());
 
         $this->post(self::LIST.'/'.$group->getId().'/drop');
         self::assertResponseRedirects(self::LIST);
