@@ -10,8 +10,10 @@ use AdzerCMS\Core\Account\Status;
 use AdzerCMS\Core\Account\UserRemoval;
 use AdzerCMS\Core\Entity\User;
 use AdzerCMS\Core\Repository\UserGroupRepository;
+use AdzerCMS\Core\Security\UserVoter;
 use AdzerCMS\Core\Ui\Entries;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Translation\StaticMessage;
 use Symfony\Contracts\Translation\TranslatableInterface;
 
@@ -28,6 +30,7 @@ final readonly class UserActs
         private UserGroupRepository $groups,
         private Entries $entries,
         private EntityManagerInterface $em,
+        private AuthorizationCheckerInterface $authorization,
     ) {
     }
 
@@ -65,6 +68,7 @@ final readonly class UserActs
     {
         $act = UserAct::tryFrom($op);
         $status = $act?->status();
+        $users = array_values(array_filter($users, fn (User $user): bool => $this->authorization->isGranted(UserVoter::EDIT, $user)));
 
         return match (true) {
             UserAct::Drop === $act => $this->drop($operator, ...$users),

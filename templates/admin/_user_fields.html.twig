@@ -45,14 +45,15 @@
                 {% endfor %}
             </select>
         </label>
-        {% if groups %}
-            {% set group = input.group ?? user.group.id ?? '' %}
-            <label data-when="{{ [local, 'role=user']|filter(condition => condition)|join(';') }}">{{ 'core.user.group'|trans }}
-                <select name="group">
-                    <option value="">{{ 'admin.user.no_group'|trans }}</option>
-                    {% for id, title in groups %}<option value="{{ id }}" {{ group == id ? 'selected' }}>{{ title }}</option>{% endfor %}
-                </select>
-            </label>
-        {% endif %}
+    {% endif %}
+    {% if groups %}
+        {% set group = input.group ?? user.group.id ?? '' %}
+        {% set conditions = [local, roles ? 'role=user']|filter(condition => condition) %}
+        <label{% if conditions %} data-when="{{ conditions|join(';') }}"{% endif %}>{{ 'core.user.group'|trans }}
+            <select name="group">
+                <option value="">{{ 'admin.user.no_group'|trans }}</option>
+                {% for id, title in groups %}<option value="{{ id }}" {{ group == id ? 'selected' }}>{{ title }}</option>{% endfor %}
+            </select>
+        </label>
     {% endif %}
 {% endif %}

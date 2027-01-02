@@ -16,7 +16,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted(Role::ADMIN)]
 final class JournalController extends AbstractController
 {
-    private const LIST = 'admin_journal';
+    public const LIST = 'admin_journal';
     private const SUSPICIONS = 'admin_journal_suspicions';
 
     public function __construct(private readonly Suspicions $suspicions)

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace AdzerCMS\Admin;
 
+use AdzerCMS\Admin\Controller\JournalController;
 use AdzerCMS\Contracts\Ui\AdminEntry;
 use AdzerCMS\Contracts\Ui\RecordGroup;
 use AdzerCMS\Contracts\Ui\RecordItem;
 use AdzerCMS\Contracts\Ui\RecordMenu;
+use AdzerCMS\Contracts\Ui\Sectioned;
 use AdzerCMS\Contracts\Ui\Tab;
 use AdzerCMS\Contracts\Ui\Tabs;
 use AdzerCMS\Core\Entity\User;
@@ -16,12 +18,17 @@ use Symfony\Component\HttpFoundation\Request;
 
 use function Symfony\Component\Translation\t;
 
-final readonly class UserHistory implements RecordMenu, Tabs
+final readonly class UserHistory implements RecordMenu, Sectioned, Tabs
 {
     private const KEY = 'history';
 
     public function __construct(private JournalRows $rows)
     {
+    }
+
+    public function section(): string
+    {
+        return JournalController::LIST;
     }
 
     public function page(): string

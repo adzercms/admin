@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AdzerCMS\Admin;
 
 use AdzerCMS\Admin\Controller\GroupController;
+use AdzerCMS\Admin\Controller\JournalController;
 use AdzerCMS\Contracts\Ui\Area;
 use AdzerCMS\Contracts\Ui\Menu;
 use AdzerCMS\Contracts\Ui\MenuBlock;
@@ -29,7 +30,7 @@ final readonly class AdminItems implements Menu
             new MenuItem(GroupController::LIST, t('admin.menu.groups'), 55, [GroupController::RECORD], icon: 'shield', block: MenuBlock::Accounts, place: MenuPlace::Board, full: true),
             ...$this->authorization->isGranted(ModuleVoter::MANAGE) ? [new MenuItem('admin_modules', t('admin.menu.modules'), 900, ['admin_module'], icon: 'blocks', block: MenuBlock::Integration, full: true)] : [],
             new MenuItem('admin_references', t('admin.menu.references'), 950, ['admin_reference_'], icon: 'library', block: MenuBlock::Panel),
-            new MenuItem('admin_journal', t('admin.menu.journal'), 970, ['admin_journal_'], icon: 'scroll', block: MenuBlock::Journals),
+            new MenuItem(JournalController::LIST, t('admin.menu.journal'), 970, ['admin_journal_'], icon: 'scroll', block: MenuBlock::Journals),
             new MenuItem('admin_settings', t('admin.menu.settings'), 990, ['admin_setting', 'admin_source_', 'admin_opotopo_'], icon: 'settings', block: MenuBlock::Panel, full: true),
             new MenuItem('admin_sections', t('core.menu.sections'), 999, icon: 'sections', required: true),
         ] : [];

@@ -28,6 +28,7 @@ use AdzerCMS\Core\Notice\Status as NoticeStatus;
 use AdzerCMS\Core\Repository\ConsentRepository;
 use AdzerCMS\Core\Repository\UserGroupRepository;
 use AdzerCMS\Core\Repository\UserRepository;
+use AdzerCMS\Core\Security\UserVoter;
 use AdzerCMS\Core\Setting\Toggle;
 use AdzerCMS\Core\Ui\Back;
 use AdzerCMS\Core\Ui\Fragment;
@@ -85,10 +86,10 @@ final class UserController extends AbstractController
     }
 
     #[Route('', name: self::LIST, methods: ['GET'])]
-    public function index(Request $request): Response
+    public function index(#[CurrentUser] User $operator, Request $request): Response
     {
         $archive = 'archive' === $request->query->get('tab');
-        $offered = $this->here() || [] !== ($this->places?->places() ?? []);
+        $offered = $this->here($operator) || [] !== ($this->places?->places() ?? []);
         $context = $this->rows->listing($request, self::LIST, $archive, $archive ? ['tab' => 'archive'] : [], creation: $offered ? [['route' => 'admin_user_new', 'params' => [], 'label' => t('admin.users.add')]] : []);
         $context['tools'] = ['action' => $this->generateUrl(self::CHANGE), 'items' => $this->acts->tools($archive, $context['groups'])];
 
@@ -100,9 +101,9 @@ final class UserController extends AbstractController
     }
 
     #[Route('/new', name: 'admin_user_new', methods: ['GET', 'POST'])]
-    public function create(Request $request, UserPasswordHasherInterface $hasher): Response
+    public function create(#[CurrentUser] User $operator, Request $request, UserPasswordHasherInterface $hasher): Response
     {
-        $here = $this->here();
+        $here = $this->here($operator);
         $places = $this->places?->places() ?? [];
         if (!$here && [] === $places) {
             throw $this->createNotFoundException();
@@ -121,7 +122,7 @@ final class UserController extends AbstractController
                 return Fragment::go($this->generateUrl(self::LIST));
             }
         } elseif ($request->isMethod('POST')) {
-            $error = $this->fill($user, $request, $hasher);
+            $error = $this->fill($user, $operator, $request, $hasher);
 
             if (null === $error) {
                 $user->setNote($request->request->getString('note'));
@@ -140,12 +141,13 @@ final class UserController extends AbstractController
             'places' => $places,
             'place' => $place,
             'place_label' => $this->places?->label(),
-            'roles' => $this->roles->chosen(),
-            'groups' => $this->groups->names(),
+            'roles' => $operator->hasFullAccess() && $this->roles->chosen(),
+            'groups' => $this->roles->chosen() ? $this->groups->names() : [],
         ]);
     }
 
     #[Route('/{id}', name: self::RECORD, requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    #[IsGranted(UserVoter::EDIT, 'user')]
     public function show(User $user, #[CurrentUser] User $operator, Request $request, UserPasswordHasherInterface $hasher): Response
     {
         if (!$request->isMethod('POST')) {
@@ -153,7 +155,7 @@ final class UserController extends AbstractController
         }
 
         $id = (int) $user->getId();
-        $refusal = $this->saves->record($user, static fn (): Stored => self::profile($user), fn (): ?Refusal => $this->fill($user, $request, $hasher), self::RECORD, ['id' => $id]);
+        $refusal = $this->saves->record($user, static fn (): Stored => self::profile($user), fn (): ?Refusal => $this->fill($user, $operator, $request, $hasher), self::RECORD, ['id' => $id]);
         if (null !== $refusal) {
             return $this->card($user, $operator, $request, self::PROFILE, $refusal);
         }
@@ -182,8 +184,8 @@ final class UserController extends AbstractController
             'error' => $error,
             'kept' => $user !== $operator && [] !== $this->removal->kept($user),
             'fragment' => $fragment,
-            'roles' => $this->roles->chosen(),
-            'groups' => self::PROFILE === $tab ? $this->groups->names() : [],
+            'roles' => $operator->hasFullAccess() && $this->roles->chosen(),
+            'groups' => self::PROFILE === $tab && $this->roles->chosen() ? $this->groups->names() : [],
             'advertising' => self::PROFILE === $tab ? $this->consents->latest(ConsentKind::Advertising, $user) : null,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
@@ -225,6 +227,7 @@ final class UserController extends AbstractController
     }
 
     #[Route('/{id}/password', name: 'admin_user_password_form', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[IsGranted(UserVoter::EDIT, 'user')]
     public function passwordForm(User $user): Response
     {
         return $this->render('@Admin/admin/_user_password.html.twig', [
@@ -235,6 +238,7 @@ final class UserController extends AbstractController
     }
 
     #[Route('/{id}/note', name: 'admin_user_note', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsGranted(UserVoter::EDIT, 'user')]
     public function note(User $user, #[CurrentUser] User $operator, Request $request): Response
     {
         $here = ['id' => (int) $user->getId(), 'tab' => self::NOTES];
@@ -252,6 +256,7 @@ final class UserController extends AbstractController
     }
 
     #[Route('/{id}/password', name: 'admin_user_password', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsGranted(UserVoter::EDIT, 'user')]
     public function password(User $user, Request $request, UserPasswordHasherInterface $hasher, Notifier $notifier): Response
     {
         $password = trim($request->request->getString('password'));
@@ -276,8 +281,13 @@ final class UserController extends AbstractController
         ]);
     }
 
-    private function here(): bool
+    private function here(User $operator): bool
     {
+        // ACMS-CORE-1033, ACMS-CORE-1414
+        if (!$operator->hasFullAccess() && !$this->roles->chosen()) {
+            return false;
+        }
+
         foreach ($this->creations as $creation) {
             if (!$creation->here()) {
                 return false;
@@ -323,7 +333,7 @@ final class UserController extends AbstractController
         return null === $user ? Contacts::forms($values) : $this->contacts->free($values, $user);
     }
 
-    private function fill(User $user, Request $request, UserPasswordHasherInterface $hasher): ?Refusal
+    private function fill(User $user, User $operator, Request $request, UserPasswordHasherInterface $hasher): ?Refusal
     {
         $input = $request->request;
         $contacts = $this->contacts($request, $user);
@@ -347,11 +357,13 @@ final class UserController extends AbstractController
             ->setPhone($contacts[ContactKind::Phone->value])
             ->setEmail($contacts[ContactKind::Email->value]);
 
-        if ($user !== $this->getUser()) {
+        if ($user !== $operator) {
             $status = $input->getEnum('status', Status::class, Status::Active);
 
             if ($this->roles->chosen()) {
-                $user->setRole($input->getEnum('role', Role::class, Role::User));
+                if ($operator->hasFullAccess()) {
+                    $user->setRole($input->getEnum('role', Role::class, Role::User));
+                }
                 if ($input->has('group')) {
                     $user->setGroup($this->groups->find((int) $input->getString('group')));
                 }

@@ -16,5 +16,5 @@
         route: 'admin_users_change', params: {}, hidden: {op: act.value, id: user.id}, post: true, back: listed or act.value != acts.Drop.value,
         act: act.value, danger: act.value == acts.Drop.value, label: act.label, confirm: act.question(name),
     }),
-    (listed ? record_items('user', user.id, 'related') : [])|merge(listed and user.enterable and entrance() ? [{href: entrance({_switch_user: user.id}), label: 'admin.user.switch', act: 'enter'}] : []),
+    (listed ? record_items('user', user.id, 'related') : [])|merge(listed and is_granted(constant('AdzerCMS\\Core\\Security\\UserVoter::ENTER'), user) and entrance() ? [{href: entrance({_switch_user: user.id}), label: 'admin.user.switch', act: 'enter'}] : []),
 ]} only %}

@@ -9,6 +9,7 @@ use AdzerCMS\Contracts\Ui\MenuPlace;
 use AdzerCMS\Core\Account\GroupPolicy;
 use AdzerCMS\Core\Account\Role;
 use AdzerCMS\Core\Account\SectionRight;
+use AdzerCMS\Core\Account\Status;
 use AdzerCMS\Core\Entity\User;
 use AdzerCMS\Core\Entity\UserGroup;
 use AdzerCMS\Core\Setting\Settings;
@@ -109,6 +110,70 @@ final class GroupWebTest extends SchemaTestCase
         }
         $this->client->request('GET', '/profile');
         self::assertResponseIsSuccessful('the sections of the account area are not of the group');
+    }
+
+    #[Group('ACMS-CORE-1414')]
+    #[Group('ACMS-CORE-1421')]
+    #[Group('ACMS-US-0120')]
+    public function testAdministratorOfAGroupSeesOtherAdministratorsInTheListOnly(): void
+    {
+        $customer = $this->record('79990000010');
+        $colleague = $this->record('79990000011')->setRole(Role::Admin);
+        $helper = $this->helper('79990000012');
+        $this->client->loginUser($helper);
+        $card = static fn (User $user): string => '/admin/users/'.$user->getId();
+
+        $list = $this->arrive('/admin/users');
+        self::assertEqualsCanonicalizing([$card($customer), $card($helper)], $list->filter('tbody tr[data-href]')->extract(['data-href']));
+        $closed = $list->filter('tbody tr:not([data-href])');
+        self::assertSame([1, 0], [$closed->count(), $closed->filter('a, input, button')->count()]);
+        self::assertCount(0, $list->filter('[data-record="/admin/users/new"]'), 'without a section of a module a new record is an administrator');
+
+        foreach ([$card($colleague), $card($colleague).'/password', '/admin/users/new'] as $address) {
+            $this->client->request('GET', $address);
+            '/admin/users/new' === $address ? self::assertResponseStatusCodeSame(404) : self::assertResponseRedirects('/admin', null, $address);
+        }
+        $password = $this->reread($colleague)->getPassword();
+        foreach (['' => ['phone' => '79990000011', 'comment' => 'taken'], '/password' => ['password' => 'given-password'], '/note' => ['note' => 'taken']] as $action => $fields) {
+            $this->post($card($colleague).$action, $fields);
+            self::assertResponseRedirects('/admin', null, $action);
+        }
+        $this->post('/admin/users', ['op' => 'stop', 'ids' => [$colleague->getId(), $customer->getId()]]);
+
+        $colleague = $this->reread($colleague);
+        self::assertSame([$password, null, null, Status::Active], [$colleague->getPassword(), $colleague->getComment(), $colleague->getNote(), $colleague->getStatus()]);
+        self::assertSame(Status::Stopped, $this->reread($customer)->getStatus());
+    }
+
+    #[Group('ACMS-CORE-1422')]
+    #[Group('ACMS-US-0120')]
+    public function testAdministratorOfAGroupEntersACustomerWithTheUsersOpen(): void
+    {
+        $customer = $this->record('79990000010');
+
+        foreach (['79990000011' => ['admin_users'], '79990000012' => []] as $phone => $closed) {
+            $this->client->loginUser($this->helper((string) $phone, ...$closed));
+            self::assertCount([] === $closed ? 1 : 0, $this->arrive('/?_switch_user='.$customer->getId())->filter('.account.entered'));
+        }
+    }
+
+    #[Group('ACMS-CORE-1416')]
+    #[Group('ACMS-US-0120')]
+    public function testPagesOfUsersHaveNoHistoryForAnAdministratorWithoutTheJournal(): void
+    {
+        $administrator = $this->admin();
+        $history = '/admin/users/'.$this->record('79990000010')->getId().'?tab=history';
+        $shown = fn (string $path): int => $this->arrive($path)->filter('a[href="'.$history.'"]')->count();
+        $pages = ['/admin/users', strtok($history, '?')];
+        self::assertNotContains(0, array_map($shown, $pages));
+
+        $group = (new UserGroup('Помощники', Role::Admin))->setRight('admin_journal', SectionRight::Denied);
+        $this->em->persist($group);
+        $this->reread($administrator)->setGroup($group);
+        $this->em->flush();
+
+        self::assertSame([0, 0], array_map($shown, $pages));
+        self::assertCount(1, $this->arrive($history)->filter('input[name="phone"]'), 'the address of the tab opens the profile');
     }
 
     #[Group('ACMS-CORE-1409')]
