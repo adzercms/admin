@@ -3,9 +3,15 @@
 
 <div class="modal-body">
     <form hx-post="{{ path('admin_setting_menu_item', {area: area, route: item.route}) }}" hx-target="#record">
-        {{ csrf_field() }}{{ back_field() }}{{ opened_field(opened) }}{% for name in names %}{{ opened_field(name.text.opened) }}{% endfor %}
+        {{ csrf_field() }}{{ back_field() }}{% for field in opened %}{{ opened_field(field) }}{% endfor %}{% for name in names %}{{ opened_field(name.text.opened) }}{% endfor %}
         <div class="fields">
             {% include '@Theme/_icon_field.html.twig' with {value: icon, own: item.icon, refusals: refusals} only %}
+            {% if places|length > 1 %}
+                <label>{{ 'admin.menu_items.place'|trans }}
+                    <select name="place">{% for case in places %}<option value="{{ case.value }}" {{ case.value == place ? 'selected' }}>{{ case.label|trans }}</option>{% endfor %}</select>
+                    {{ refusal.of(refusals, 'place') }}
+                </label>
+            {% endif %}
             {% for locale, name in names %}
                 <label>{{ 'admin.menu_items.name'|trans }}, {{ name.language|trans }}
                     <input type="text" name="name[{{ locale }}]" lang="{{ locale }}" value="{{ entered[locale] ?? name.text.stored ?? name.text.source }}" placeholder="{{ name.text.source }}">

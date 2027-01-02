@@ -10,6 +10,7 @@ use AdzerCMS\Contracts\Ui\Area;
 use AdzerCMS\Core\Account\Role;
 use AdzerCMS\Core\Ui\Back;
 use AdzerCMS\Core\Ui\Fragment;
+use AdzerCMS\Core\Ui\MenuPlaces;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,8 +32,9 @@ final class MenuController extends AbstractController
         $item = $this->editor->item($area, $route) ?? throw $this->createNotFoundException();
         $entered = $request->request->all(MenuEditor::NAME);
         $icon = $request->request->getString(MenuEditor::ICON);
+        $place = $request->request->getString(MenuEditor::PLACE);
         $posted = $request->isMethod('POST');
-        $refusals = $posted ? $this->editor->save($item, $icon, $entered) : [];
+        $refusals = $posted ? $this->editor->save($area, $item, $icon, $place, $entered) : [];
 
         if ($posted && [] === $refusals) {
             $this->addFlash('success', t('admin.settings.saved'));
@@ -44,7 +46,9 @@ final class MenuController extends AbstractController
             'area' => $area->value,
             'item' => $item,
             'icon' => $posted ? $icon : $this->editor->icon($item),
-            'opened' => $this->editor->opened($item),
+            'place' => $posted ? $place : $this->editor->place($area, $item),
+            'places' => MenuPlaces::choices($area, $item),
+            'opened' => $this->editor->opened($area, $item),
             'names' => $this->editor->names($item),
             'entered' => $entered,
             'refusals' => $refusals,

@@ -85,6 +85,12 @@
         <target>Название</target>
       </segment>
     </unit>
+    <unit id="admin.menu_items.place">
+      <segment>
+        <source>admin.menu_items.place</source>
+        <target>Место</target>
+      </segment>
+    </unit>
     <unit id="admin.modules.buy">
       <segment>
         <source>admin.modules.buy</source>

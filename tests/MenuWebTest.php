@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AdzerCMS\Admin\Tests;
 
 use AdzerCMS\Contracts\Ui\MenuIcon;
+use AdzerCMS\Contracts\Ui\MenuPlace;
 use AdzerCMS\Core\Setting\Language;
 use AdzerCMS\Core\Tests\Accounts;
 use AdzerCMS\Core\Tests\Browser;
@@ -43,7 +44,7 @@ final class MenuWebTest extends SchemaTestCase
 
         $menu = $names($page->filter('.sidebar-nav .nav-item-label'));
         self::assertNotSame([], $menu);
-        self::assertEqualsCanonicalizing($menu, $names($page->filter('#menu tbody td:first-child')));
+        self::assertEqualsCanonicalizing([...$menu, self::phrase('core.menu.sections')], $names($page->filter('#menu tbody td:first-child')), 'the page of all sections of a customer is in the list only');
         $admin = $names($page->filter('.nav-section-admin .nav-item-label'));
         self::assertSame($admin, $names($page->filter('#menu tr[data-record*="/menu/admin/"] td:first-child')));
         self::assertSame($admin, $names($this->arrive(self::PAGE.'?'.http_build_query(['menu_group' => self::phrase('core.menu.admin')]))->filter('#menu tbody td:first-child')));
@@ -89,6 +90,85 @@ final class MenuWebTest extends SchemaTestCase
 
         $this->client->request('GET', self::PAGE.'/admin/absent');
         self::assertResponseStatusCodeSame(404);
+    }
+
+    #[Group('ACMS-UI-0316')]
+    #[Group('ACMS-UI-0318')]
+    #[Group('ACMS-US-0004')]
+    #[Group('ACMS-US-0119')]
+    public function testSectionHiddenFromCustomersLeavesTheirMenuAndItsAddressLeadsHome(): void
+    {
+        $section = self::PAGE.'/cabinet/cabinet_sections';
+        $customer = $this->record('79990000010');
+        $item = static fn (Crawler $page): int => $page->filter('.sidebar-nav a[href="/cabinet/sections"]')->count();
+        $row = fn (): string => trim($this->arrive(self::PAGE)->filter('#menu tr[data-record="'.$section.'"] td:last-child')->text());
+        self::assertSame(self::phrase('core.menu_place.menu'), $row());
+
+        $this->edit($section, ['place' => MenuPlace::Hidden->value]);
+        self::assertResponseHeaderSame('HX-Redirect', self::PAGE);
+        self::assertSame(self::phrase('core.menu_place.hidden'), $row());
+        $this->client->request('GET', '/cabinet/sections');
+        self::assertResponseIsSuccessful('the administrator keeps the section');
+
+        $this->client->loginUser($customer);
+        self::assertSame(0, $item($this->arrive('/profile')));
+        $this->client->request('GET', '/cabinet/sections');
+        self::assertResponseRedirects('/');
+
+        $this->admin('79990000002');
+        $this->edit($section, ['place' => MenuPlace::Menu->value]);
+        $this->client->loginUser($customer);
+        self::assertSame(1, $item($this->arrive('/cabinet/sections')));
+        self::assertSame('/cabinet/sections', $this->client->getRequest()->getPathInfo());
+    }
+
+    #[Group('ACMS-UI-0321')]
+    #[Group('ACMS-US-0004')]
+    public function testItemOfTheAdminPanelAndTheProfileAreNotHidden(): void
+    {
+        foreach ([self::ITEM, self::PAGE.'/cabinet/cabinet_profile'] as $item) {
+            self::assertSame([MenuPlace::Menu->value, MenuPlace::Board->value], $this->arrive($item)->filter('select[name="place"] option')->extract(['value']));
+            self::assertCount(1, $this->refusals($this->edit($item, ['place' => MenuPlace::Hidden->value])), $item);
+        }
+        self::assertCount(0, $this->arrive(self::PAGE.'/admin/admin_sections')->filter('select[name="place"]'));
+    }
+
+    #[Group('ACMS-UI-0319')]
+    #[Group('ACMS-UI-0320')]
+    #[Group('ACMS-UI-0317')]
+    #[Group('ACMS-US-0119')]
+    public function testStarOfASectionChangesTheMenuOfItsReaderOnly(): void
+    {
+        $users = '/admin/users';
+        $shown = fn (): bool => null === $this->arrive('/admin/journal')->filter('.nav-item[href="'.$users.'"]')->attr('hidden');
+        $star = fn (string $pinned, string $item = 'admin_users', string $area = 'admin'): Crawler => $this->post('/admin/sections', ['pinned' => [$area => [$item => $pinned]]]);
+        $board = $this->arrive('/admin/sections');
+        self::assertSame([self::phrase('core.menu.admin'), self::phrase('core.menu.record')], $board->filter('.board-area h2')->each(static fn (Crawler $title): string => trim($title->text())));
+        $listed = $board->filter('.board-item')->extract(['href']);
+        self::assertContains($users, $listed);
+        self::assertContains('/profile', $listed);
+        self::assertNotContains('/admin/sections', $listed);
+        $block = $board->filter('.board-block')->reduce(static fn (Crawler $part): bool => 0 < $part->filter('a[href="'.$users.'"]')->count());
+        self::assertSame(self::phrase('core.menu_block.accounts'), trim($block->filter('h3')->text()));
+
+        $star('0');
+        self::assertResponseRedirects('/admin/sections', 303);
+        self::assertFalse($shown());
+        self::assertSame(['false', '1'], $this->arrive('/admin/sections')->filter('#pin-admin-admin_users')->extract(['aria-pressed', 'value'])[0]);
+        self::assertNull($this->arrive($users)->filter('.nav-item[href="'.$users.'"]')->attr('hidden'), 'the opened section stands in the menu');
+
+        $this->admin('79990000002');
+        self::assertTrue($shown(), 'another administrator keeps the menu');
+        $this->edit(self::ITEM, ['place' => MenuPlace::Board->value]);
+        self::assertFalse($shown(), 'a reader without a choice follows the administrator');
+        $star('1');
+        self::assertTrue($shown());
+
+        $this->client->loginUser($this->record('79990000010'));
+        $this->post('/cabinet/sections', ['pinned' => ['cabinet' => ['cabinet_profile' => '0'], 'admin' => ['admin_users' => '1']]]);
+        $own = $this->arrive('/cabinet/sections');
+        self::assertSame(['false'], $own->filter('.board-pin')->extract(['aria-pressed']));
+        self::assertSame(['/profile'], $own->filter('.board-item')->extract(['href']));
     }
 
     private static function field(string $locale): string
